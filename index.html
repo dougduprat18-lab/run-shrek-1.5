@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Run Shrek</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #172713;
+      font-family: 'Inter', sans-serif;
+      touch-action: none;
+    }
+    .font-game { font-family: 'Fredoka', sans-serif; }
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100dvh;
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+    .cartoon-card {
+      background: linear-gradient(180deg, rgba(42, 70, 29, 0.96) 0%, rgba(18, 32, 14, 0.98) 100%);
+      border: 3.5px solid #0e170b;
+      box-shadow: 0 9px 0 #0e170b, 0 22px 46px rgba(0, 0, 0, 0.55), inset 0 2px 0 rgba(226, 250, 170, 0.28);
+    }
+    .btn-cartoon {
+      background: linear-gradient(180deg, #b4eb54 0%, #5ca11e 100%);
+      border: 3.5px solid #132109;
+      box-shadow: 0 6px 0 #132109, inset 0 3px 0 rgba(255, 255, 255, 0.48);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .btn-cartoon:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #132109, inset 0 2px 0 rgba(255, 255, 255, 0.35);
+    }
+    .btn-wood {
+      background: linear-gradient(180deg, #ab7852 0%, #664228 100%);
+      border: 3px solid #1a1009;
+      box-shadow: 0 5px 0 #1a1009, inset 0 2px 0 rgba(255, 232, 204, 0.3);
+    }
+    .btn-wood:active { transform: translateY(3px); box-shadow: 0 2px 0 #1a1009; }
+    .char-slot {
+      background: linear-gradient(180deg, rgba(16, 27, 13, 0.72) 0%, rgba(10, 18, 9, 0.88) 100%);
+      border: 3px solid #192912;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .char-slot.selected {
+      background: linear-gradient(180deg, rgba(138, 206, 56, 0.38) 0%, rgba(56, 102, 22, 0.65) 100%);
+      border-color: #e4ff82;
+      box-shadow: 0 4px 0 #132109, 0 0 18px rgba(180, 255, 70, 0.45);
+      transform: translateY(-2px);
+    }
+    .char-slot.locked { opacity: 0.72; filter: grayscale(0.45); }
+    .hud-pill {
+      background: rgba(18, 30, 14, 0.9);
+      border: 2.5px solid #0e170b;
+      box-shadow: 0 3px 0 #0e170b;
+    }
+    .ctrl-btn {
+      background: rgba(20, 34, 15, 0.62);
+      border: 2.5px solid rgba(14, 23, 11, 0.92);
+      box-shadow: 0 3px 0 rgba(10, 16, 8, 0.88);
+      backdrop-filter: blur(5px);
+    }
+    .ctrl-btn:active { background: rgba(145, 214, 62, 0.75); transform: translateY(2px); }
+    @keyframes floatBob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-5px); }
+    }
+    .animate-bob { animation: floatBob 2.6s ease-in-out infinite; }
+    .outline-text {
+      text-shadow:
+        -2.5px -2.5px 0 #121e0c,
+         2.5px -2.5px 0 #121e0c,
+        -2.5px  2.5px 0 #121e0c,
+         2.5px  2.5px 0 #121e0c,
+         0px    4.5px 0 #121e0c;
+    }
+    @keyframes dangerPulse {
+      0%, 100% { opacity: 0.16; }
+      50% { opacity: 0.65; }
+    }
+    .danger-edge {
+      box-shadow: inset 0 0 85px rgba(255, 72, 18, 0.95);
+      animation: dangerPulse 0.65s ease-in-out infinite;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="text-white">
+  <canvas id="game-canvas"></canvas>
+  <div id="danger-overlay" class="fixed inset-0 z-10 hidden danger-edge"></div>
+
+  <!-- Banner de transição de fase -->
+  <div id="stage-banner" class="fixed top-24 left-1/2 -translate-x-1/2 z-30 hidden pointer-events-none">
+    <div class="cartoon-card rounded-2xl px-6 py-2.5 text-center">
+      <div class="text-[11px] uppercase tracking-widest font-bold text-lime-300" id="banner-sub">Fase 1 de 15</div>
+      <div class="font-game text-2xl text-amber-200 outline-text" id="banner-title">Pântano do Shrek</div>
+    </div>
+  </div>
+
+  <!-- Toast rápido (Falas, Desbloqueios, Power-ups) -->
+  <div id="toast-box" class="fixed top-44 left-1/2 -translate-x-1/2 z-30 hidden pointer-events-none">
+    <div class="bg-[#182612]/95 border-2 border-amber-300 rounded-full px-4 py-1.5 text-xs sm:text-sm font-bold text-amber-200 shadow-lg whitespace-nowrap" id="toast-text"></div>
+  </div>
+
+  <!-- HUD em jogo -->
+  <div id="hud" class="fixed top-0 left-0 right-0 z-20 p-2.5 sm:p-3 hidden pointer-events-none">
+    <div class="max-w-lg mx-auto flex flex-col gap-1.5">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <div class="hud-pill rounded-xl px-3 py-1 flex items-center gap-1.5">
+            <span class="text-lg">🧅</span>
+            <span class="font-game text-xl text-amber-200 leading-none" id="hud-onions">0</span>
+          </div>
+          <div class="hud-pill rounded-xl px-2.5 py-1 text-xs flex flex-col leading-tight">
+            <span class="font-bold text-lime-300" id="hud-phase">Fase 1 / 15</span>
+            <span class="text-white/90 text-[10px] truncate max-w-[140px]" id="hud-phase-name">Pântano do Shrek</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 pointer-events-auto">
+          <div class="hud-pill rounded-xl px-2.5 py-1 text-xs flex flex-col leading-tight text-right">
+            <span class="text-[9px] text-lime-200/80 uppercase">Pontos</span>
+            <span class="font-game text-sm text-amber-200 leading-none" id="hud-score">0</span>
+          </div>
+          <button id="btn-mute" class="ctrl-btn w-10 h-10 rounded-xl flex items-center justify-center text-lg" aria-label="Som">🔊</button>
+          <button id="btn-pause" class="ctrl-btn w-10 h-10 rounded-xl flex items-center justify-center text-lg" aria-label="Pausar">⏸️</button>
+        </div>
+      </div>
+
+      <!-- Barra de progresso da fase -->
+      <div class="hud-pill rounded-full h-4 p-0.5 overflow-hidden relative">
+        <div id="hud-progress" class="h-full rounded-full bg-gradient-to-r from-lime-400 via-emerald-400 to-amber-300 transition-all duration-100" style="width:0%"></div>
+        <div class="absolute inset-0 flex items-center justify-center text-[10px] font-bold tracking-wide text-white drop-shadow" id="hud-dist">0m / 1450m</div>
+      </div>
+
+      <!-- Badges de power-ups e perseguidores -->
+      <div class="flex flex-wrap items-center gap-1.5 min-h-[22px]">
+        <div id="badge-magnet" class="hidden bg-red-600 border-2 border-[#1b0b0b] rounded-full px-2.5 py-0.5 text-[10px] font-bold shadow">
+          🧲 <span id="timer-magnet">8s</span>
+        </div>
+        <div id="badge-potion" class="hidden bg-fuchsia-600 border-2 border-[#230826] rounded-full px-2.5 py-0.5 text-[10px] font-bold shadow">
+          🧪 Felizes Para Sempre
+        </div>
+        <div id="badge-boots" class="hidden bg-amber-600 border-2 border-[#261605] rounded-full px-2.5 py-0.5 text-[10px] font-bold shadow">
+          🥾 Botas Turbo
+        </div>
+        <div id="badge-chaser" class="ml-auto hud-pill rounded-full px-2.5 py-0.5 text-[10px] font-bold text-orange-200">
+          🔥 Aldeões: <span id="hud-chaser">Longe</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controles discretos para celular -->
+  <div id="touch-controls" class="fixed bottom-3.5 left-0 right-0 z-20 px-4 hidden pointer-events-none">
+    <div class="max-w-lg mx-auto flex items-end justify-between">
+      <div class="flex gap-2 pointer-events-auto">
+        <button id="ctrl-left" class="ctrl-btn w-12 h-12 rounded-2xl text-xl font-bold flex items-center justify-center">◀</button>
+        <button id="ctrl-right" class="ctrl-btn w-12 h-12 rounded-2xl text-xl font-bold flex items-center justify-center">▶</button>
+      </div>
+      <div class="flex gap-2 pointer-events-auto">
+        <button id="ctrl-down" class="ctrl-btn w-12 h-12 rounded-2xl text-xl font-bold flex items-center justify-center">▼</button>
+        <button id="ctrl-up" class="ctrl-btn w-12 h-12 rounded-2xl text-xl font-bold flex items-center justify-center">▲</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MENU INICIAL -->
+  <div id="menu-screen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/20">
+    <div class="cartoon-card rounded-3xl w-full max-w-sm p-5 flex flex-col items-center gap-3.5 text-center">
+      <div class="animate-bob">
+        <div class="inline-block bg-amber-300 text-[#231908] font-bold text-[10px] uppercase tracking-widest px-3 py-0.5 rounded-full border-2 border-[#1a1306] mb-1">
+          Animação 2D • 15 Fases
+        </div>
+        <h1 class="font-game text-5xl leading-none text-lime-300 outline-text tracking-wide">RUN SHREK</h1>
+        <p class="font-game text-sm text-amber-200 outline-text mt-1">Fuja das tochas pelo pântano!</p>
+      </div>
+
+      <div class="w-full grid grid-cols-2 gap-2 text-xs">
+        <div class="bg-black/35 border-2 border-[#162210] rounded-xl py-1.5 px-2">
+          <div class="text-lime-200/80 text-[10px]">Melhor Fase</div>
+          <div class="font-game text-lg text-amber-200" id="menu-best">1 / 15</div>
+        </div>
+        <div class="bg-black/35 border-2 border-[#162210] rounded-xl py-1.5 px-2">
+          <div class="text-lime-200/80 text-[10px]">Cebolas Salvas</div>
+          <div class="font-game text-lg text-amber-200" id="menu-onions">🧅 0</div>
+        </div>
+      </div>
+
+      <div class="w-full">
+        <div class="text-[11px] uppercase tracking-wider font-bold text-lime-200/90 mb-1.5">Escolha seu personagem</div>
+        <div class="grid grid-cols-3 gap-2">
+          <button data-char="shrek" class="char-slot selected rounded-2xl p-2 flex flex-col items-center gap-0.5">
+            <canvas id="preview-shrek" width="84" height="84" class="w-16 h-16"></canvas>
+            <span class="font-game text-xs text-lime-100">Shrek</span>
+            <span class="text-[9px] font-bold text-lime-300">Liberado</span>
+          </button>
+          <button data-char="fiona" class="char-slot locked rounded-2xl p-2 flex flex-col items-center gap-0.5">
+            <canvas id="preview-fiona" width="84" height="84" class="w-16 h-16"></canvas>
+            <span class="font-game text-xs text-lime-100">Fiona</span>
+            <span id="lock-fiona" class="text-[9px] font-bold text-amber-300">🔒 Fase 5</span>
+          </button>
+          <button data-char="donkey" class="char-slot locked rounded-2xl p-2 flex flex-col items-center gap-0.5">
+            <canvas id="preview-donkey" width="84" height="84" class="w-16 h-16"></canvas>
+            <span class="font-game text-xs text-lime-100">Burro</span>
+            <span id="lock-donkey" class="text-[9px] font-bold text-amber-300">🔒 Fase 8</span>
+          </button>
+        </div>
+      </div>
+
+      <button id="btn-play" class="btn-cartoon w-full rounded-2xl py-3 font-game text-2xl text-white outline-text tracking-wide">
+        JOGAR
+      </button>
+
+      <!-- Legenda compacta de controles -->
+      <div class="w-full bg-black/30 border-2 border-[#162210] rounded-2xl p-2.5 text-[11px] text-lime-100/90 flex flex-col gap-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold text-amber-200">📱 Celular:</span>
+          <span>Deslize ou toque (◀ ▶ ▲ ▼)</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold text-amber-200">💻 PC:</span>
+          <span>Setas ou W A S D / Espaço</span>
+        </div>
+        <div class="text-[10px] text-lime-200/75 text-center border-t border-white/10 pt-1">
+          Fiona libera na Fase 5 • Burro na Fase 8 • Fada na Fase 13!
+        </div>
+      </div>
+
+      <button id="btn-share-menu" class="btn-wood w-full rounded-2xl py-2 font-game text-sm text-amber-100 flex items-center justify-center gap-2">
+        📤 Compartilhar Jogo
+      </button>
+    </div>
+  </div>
+
+  <!-- PAUSE -->
+  <div id="pause-screen" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+    <div class="cartoon-card rounded-3xl w-full max-w-xs p-6 text-center flex flex-col gap-3">
+      <h2 class="font-game text-3xl text-amber-200 outline-text">Pausado</h2>
+      <button id="btn-resume" class="btn-cartoon rounded-2xl py-3 font-game text-xl text-white outline-text">Continuar</button>
+      <button id="btn-pause-menu" class="btn-wood rounded-2xl py-2.5 font-game text-base text-amber-100">Menu Principal</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div id="gameover-screen" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/55 backdrop-blur-sm">
+    <div class="cartoon-card rounded-3xl w-full max-w-xs p-6 text-center flex flex-col gap-3.5">
+      <div class="text-4xl">🔥</div>
+      <h2 class="font-game text-3xl text-orange-300 outline-text leading-tight">Os aldeões te pegaram!</h2>
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="bg-black/35 border-2 border-[#162210] rounded-xl p-2.5">
+          <div class="text-white/75">Fase</div>
+          <div class="font-game text-xl text-lime-200" id="go-phase">1 / 15</div>
+        </div>
+        <div class="bg-black/35 border-2 border-[#162210] rounded-xl p-2.5">
+          <div class="text-white/75">Cebolas</div>
+          <div class="font-game text-xl text-amber-200" id="go-onions">0</div>
+        </div>
+      </div>
+      <button id="btn-retry" class="btn-cartoon rounded-2xl py-3 font-game text-xl text-white outline-text">Tentar de Novo</button>
+      <button id="btn-share-go" class="btn-wood rounded-2xl py-2.5 font-game text-sm text-amber-100 flex items-center justify-center gap-2">📤 Compartilhar Placar</button>
+      <button id="btn-go-menu" class="btn-wood rounded-2xl py-2.5 font-game text-base text-amber-100">Menu Principal</button>
+    </div>
+  </div>
+
+  <!-- VITÓRIA -->
+  <div id="victory-screen" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/55 backdrop-blur-sm">
+    <div class="cartoon-card rounded-3xl w-full max-w-xs p-6 text-center flex flex-col gap-3.5">
+      <div class="text-5xl animate-bob">👑</div>
+      <h2 class="font-game text-3xl text-amber-200 outline-text leading-tight">Você zerou Run Shrek!</h2>
+      <p class="text-xs text-lime-100/90">Todas as 15 fases concluídas! A Fada Madrinha foi derrotada!</p>
+      <div class="bg-black/35 border-2 border-amber-300/60 rounded-xl p-3">
+        <div class="text-xs text-amber-200/80">Cebolas nesta corrida</div>
+        <div class="font-game text-2xl text-amber-300" id="vic-onions">🧅 0</div>
+      </div>
+      <button id="btn-vic-replay" class="btn-cartoon rounded-2xl py-3 font-game text-xl text-white outline-text">Jogar de Novo</button>
+      <button id="btn-share-vic" class="btn-wood rounded-2xl py-2.5 font-game text-sm text-amber-100 flex items-center justify-center gap-2">📤 Compartilhar Vitória</button>
+      <button id="btn-vic-menu" class="btn-wood rounded-2xl py-2.5 font-game text-base text-amber-100">Menu Principal</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. ÁUDIO SINTETIZADO (WEB AUDIO API)
+    // =========================================================================
+    const AudioSys = {
+      ctx: null,
+      muted: false,
+      init() {
+        try {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        } catch (e) {}
+      },
+      tone(freq, endFreq, dur, type = 'sine', vol = 0.12) {
+        if (this.muted || !this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+        } catch (e) {}
+      },
+      onion(gold = false) {
+        if (gold) {
+          this.tone(740, 1080, 0.1, 'triangle', 0.15);
+          setTimeout(() => this.tone(1120, 1520, 0.16, 'sine', 0.14), 60);
+        } else {
+          this.tone(560, 860, 0.08, 'sine', 0.11);
+        }
+      },
+      jump() { this.tone(220, 500, 0.16, 'triangle', 0.12); },
+      slide() { this.tone(250, 110, 0.15, 'sawtooth', 0.07); },
+      hit() { this.tone(150, 52, 0.22, 'sawtooth', 0.17); },
+      powerup() {
+        this.tone(440, 660, 0.09, 'triangle', 0.13);
+        setTimeout(() => this.tone(660, 990, 0.16, 'sine', 0.13), 80);
+      },
+      magic() {
+        this.tone(880, 420, 0.22, 'sine', 0.1);
+        setTimeout(() => this.tone(1200, 600, 0.18, 'triangle', 0.07), 55);
+      },
+      stageClear() {
+        [523, 659, 784, 1046].forEach((f, i) => {
+          setTimeout(() => this.tone(f, f * 1.02, 0.17, 'triangle', 0.12), i * 90);
+        });
+      }
+    };
+
+    // =========================================================================
+    // 2. SAVE LOCAL & 15 FASES (5 BIOMAS, ~45s A ~66s CADA)
+    // =========================================================================
+    const SAVE_KEY = 'run_shrek_15_backview_v5';
+    const saveData = { bestStage: 1, totalOnions: 0, selectedChar: 'shrek' };
+    try {
+      const p = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+      if (p.bestStage) saveData.bestStage = Math.max(1, Math.min(15, p.bestStage));
+      if (p.totalOnions) saveData.totalOnions = Math.max(0, p.totalOnions);
+      if (['shrek', 'fiona', 'donkey'].includes(p.selectedChar)) saveData.selectedChar = p.selectedChar;
+    } catch (e) {}
+    function persistSave() {
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (e) {}
+    }
+    function isCharUnlocked(id) {
+      if (id === 'shrek') return true;
+      if (id === 'fiona') return saveData.bestStage >= 5;
+      if (id === 'donkey') return saveData.bestStage >= 8;
+      return false;
+    }
+
+    const PHASES = [
+      { id: 1,  biome: 'swamp',  name: 'Pântano do Shrek',       goalDist: 1450, speed: 0.37, spawnMin: 1.12, spawnMax: 1.44, doubleChance: 0.00, mudChance: 0.18, npc: 'gingy',  hasFairy: false, skyTop: '#3e9ce8', skyBot: '#d9f5a6', sun: '#ffe66d', moon: false, hills: '#4b8a52', ground: '#58a340', road: '#b88854', roadDark: '#8c6034', leaf: '#2f8236', leafHi: '#62bf4c', trunk: '#6b4528' },
+      { id: 2,  biome: 'swamp',  name: 'Trilha das Cebolas',     goalDist: 1580, speed: 0.40, spawnMin: 1.02, spawnMax: 1.34, doubleChance: 0.08, mudChance: 0.22, npc: 'donkey', hasFairy: false, skyTop: '#3489d4', skyBot: '#c6ed9d', sun: '#ffd94f', moon: false, hills: '#407a45', ground: '#4e9137', road: '#ab7b47', roadDark: '#82582e', leaf: '#27702e', leafHi: '#53ad40', trunk: '#5c3b22' },
+      { id: 3,  biome: 'swamp',  name: 'Lamaçal Borbulhante',    goalDist: 1720, speed: 0.44, spawnMin: 0.94, spawnMax: 1.24, doubleChance: 0.22, mudChance: 0.26, npc: 'puss',   hasFairy: false, skyTop: '#56786e', skyBot: '#b6d9a8', sun: '#e3f0da', moon: false, hills: '#456157', ground: '#3d693e', road: '#8c6d4a', roadDark: '#694e31', leaf: '#2a5943', leafHi: '#4f8c67', trunk: '#4d3726' },
+      { id: 4,  biome: 'forest', name: 'Floresta Sombria',       goalDist: 1860, speed: 0.47, spawnMin: 0.88, spawnMax: 1.15, doubleChance: 0.30, mudChance: 0.20, npc: 'fiona',  hasFairy: false, skyTop: '#16243d', skyBot: '#3a6668', sun: '#d5f2df', moon: true,  hills: '#14292b', ground: '#1f3d32', road: '#6e5946', roadDark: '#524030', leaf: '#16382d', leafHi: '#2e634f', trunk: '#36261d' },
+      { id: 5,  biome: 'forest', name: 'Cogumelos Gigantes',     goalDist: 2000, speed: 0.50, spawnMin: 0.82, spawnMax: 1.07, doubleChance: 0.38, mudChance: 0.22, npc: 'fiona',  hasFairy: false, skyTop: '#121d33', skyBot: '#335963', sun: '#c8f0e4', moon: true,  hills: '#112229', ground: '#1a332e', road: '#635145', roadDark: '#4a3b31', leaf: '#13302b', leafHi: '#28574c', trunk: '#2e2019' },
+      { id: 6,  biome: 'forest', name: 'Vale dos Vaga-lumes',    goalDist: 2150, speed: 0.53, spawnMin: 0.77, spawnMax: 1.00, doubleChance: 0.44, mudChance: 0.20, npc: 'gingy',  hasFairy: false, skyTop: '#0e1729', skyBot: '#294854', sun: '#fff3b0', moon: true,  hills: '#0f1b26', ground: '#162b29', road: '#574a42', roadDark: '#40352e', leaf: '#112928', leafHi: '#244d48', trunk: '#261a14' },
+      { id: 7,  biome: 'duloc',  name: 'Portões de Duloc',       goalDist: 2300, speed: 0.56, spawnMin: 0.72, spawnMax: 0.94, doubleChance: 0.50, mudChance: 0.14, npc: 'puss',   hasFairy: false, skyTop: '#2f65c4', skyBot: '#b8dcff', sun: '#fff5b8', moon: false, hills: '#5578a6', ground: '#649646', road: '#c2b6a6', roadDark: '#998c7c', leaf: '#356b2a', leafHi: '#6ba34a', trunk: '#5c3e2c' },
+      { id: 8,  biome: 'duloc',  name: 'Praça de Duloc',         goalDist: 2460, speed: 0.59, spawnMin: 0.68, spawnMax: 0.89, doubleChance: 0.55, mudChance: 0.12, npc: 'donkey', hasFairy: false, skyTop: '#2658b3', skyBot: '#add1ff', sun: '#ffefb0', moon: false, hills: '#4b6b94', ground: '#5a8a3e', road: '#b8ab9b', roadDark: '#8f8273', leaf: '#2f5e24', leafHi: '#629442', trunk: '#523626' },
+      { id: 9,  biome: 'duloc',  name: 'Torre de Farquaad',      goalDist: 2620, speed: 0.62, spawnMin: 0.64, spawnMax: 0.84, doubleChance: 0.60, mudChance: 0.12, npc: 'fiona',  hasFairy: false, skyTop: '#5b3478', skyBot: '#f09c67', sun: '#ffe38a', moon: false, hills: '#543559', ground: '#576b33', road: '#a69485', roadDark: '#7d6c5f', leaf: '#3f5422', leafHi: '#708738', trunk: '#472c20' },
+      { id: 10, biome: 'farfar', name: 'Tão Tão Distante',       goalDist: 2790, speed: 0.65, spawnMin: 0.60, spawnMax: 0.79, doubleChance: 0.64, mudChance: 0.10, npc: 'donkey', hasFairy: false, skyTop: '#d46b3b', skyBot: '#ffd68a', sun: '#fff1a6', moon: false, hills: '#965c53', ground: '#789643', road: '#d9c6a3', roadDark: '#b39e79', leaf: '#2d823b', leafHi: '#64bf56', trunk: '#7d5634' },
+      { id: 11, biome: 'farfar', name: 'Avenida das Palmeiras',  goalDist: 2960, speed: 0.68, spawnMin: 0.56, spawnMax: 0.74, doubleChance: 0.68, mudChance: 0.10, npc: 'puss',   hasFairy: false, skyTop: '#e87898', skyBot: '#ffe0a3', sun: '#fff5bf', moon: false, hills: '#945b78', ground: '#6d8a3f', road: '#d4bf9d', roadDark: '#ab9675', leaf: '#287a38', leafHi: '#5db352', trunk: '#734e2f' },
+      { id: 12, biome: 'farfar', name: 'Carruagem de Cebola',    goalDist: 3140, speed: 0.71, spawnMin: 0.53, spawnMax: 0.70, doubleChance: 0.72, mudChance: 0.10, npc: 'gingy',  hasFairy: false, skyTop: '#4c468f', skyBot: '#c986b8', sun: '#fff0b3', moon: true,  hills: '#443e75', ground: '#3e5c45', road: '#b09e94', roadDark: '#8a786e', leaf: '#26543d', leafHi: '#4e8a64', trunk: '#523828' },
+      { id: 13, biome: 'magic',  name: 'Bosque da Fada',         goalDist: 3340, speed: 0.74, spawnMin: 0.50, spawnMax: 0.66, doubleChance: 0.75, mudChance: 0.12, npc: 'fiona',  hasFairy: true,  skyTop: '#240c4a', skyBot: '#9e36ab', sun: '#fff8d4', moon: true,  hills: '#2b1352', ground: '#263645', road: '#826b91', roadDark: '#5b4869', leaf: '#2a3859', leafHi: '#5b6fa6', trunk: '#3b243d' },
+      { id: 14, biome: 'magic',  name: 'Fábrica de Poções',      goalDist: 3560, speed: 0.78, spawnMin: 0.47, spawnMax: 0.62, doubleChance: 0.78, mudChance: 0.12, npc: 'donkey', hasFairy: true,  skyTop: '#1a083b', skyBot: '#822399', sun: '#ffefb8', moon: true,  hills: '#230e45', ground: '#1f283b', road: '#725d82', roadDark: '#50405c', leaf: '#222c4d', leafHi: '#4b5a94', trunk: '#301d33' },
+      { id: 15, biome: 'magic',  name: 'Confronto Final!',       goalDist: 3820, speed: 0.82, spawnMin: 0.44, spawnMax: 0.58, doubleChance: 0.82, mudChance: 0.12, npc: 'fiona',  hasFairy: true,  skyTop: '#110526', skyBot: '#6b1875', sun: '#ffe99e', moon: true,  hills: '#190a30', ground: '#181c30', road: '#645075', roadDark: '#453652', leaf: '#1c2240', leafHi: '#3d4780', trunk: '#261729' }
+    ];
+
+    // =========================================================================
+    // 3. CANVAS 2D & PROJEÇÃO EM PERSPECTIVA
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0, DPR = 1;
+
+    function resize() {
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = Math.floor(W * DPR);
+      canvas.height = Math.floor(H * DPR);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function project(laneFloat, z) {
+      const horizonY = H * 0.30;
+      const groundSpan = H * 0.63;
+      const persp = Math.pow(Math.max(0.02, z), 1.48);
+      const y = horizonY + persp * groundSpan;
+      const roadHalfBottom = Math.min(W * 0.44, 240);
+      const roadHalfTop = Math.max(22, roadHalfBottom * 0.11);
+      const roadHalf = roadHalfTop + (roadHalfBottom - roadHalfTop) * persp;
+      const laneOffset = (laneFloat - 1) * 0.64;
+      const x = W * 0.5 + laneOffset * roadHalf;
+      const scale = 0.18 + persp * 0.92;
+      return { x, y, scale, roadHalf };
+    }
+
+    function drawRoundRect(c, x, y, w, h, r) {
+      const rad = Math.min(r, w / 2, h / 2);
+      c.beginPath();
+      c.moveTo(x + rad, y);
+      c.lineTo(x + w - rad, y);
+      c.quadraticCurveTo(x + w, y, x + w, y + rad);
+      c.lineTo(x + w, y + h - rad);
+      c.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+      c.lineTo(x + rad, y + h);
+      c.quadraticCurveTo(x, y + h, x, y + h - rad);
+      c.lineTo(x, y + rad);
+      c.quadraticCurveTo(x, y, x + rad, y);
+      c.closePath();
+    }
+
+    function strokeFill(c, fill, stroke = '#141210', lw = 3) {
+      c.fillStyle = fill;
+      c.fill();
+      if (lw > 0) {
+        c.strokeStyle = stroke;
+        c.lineWidth = lw;
+        c.lineJoin = 'round';
+        c.lineCap = 'round';
+        c.stroke();
+      }
+    }
+
+    function drawCelShade(c, x, y, r, color = 'rgba(0,0,0,0.2)') {
+      c.save();
+      c.fillStyle = color;
+      c.beginPath();
+      c.arc(x, y, r, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+
+    // =========================================================================
+    // 4. ESTADO DO JOGO
+    // =========================================================================
+    const state = {
+      mode: 'menu',
+      selectedChar: isCharUnlocked(saveData.selectedChar) ? saveData.selectedChar : 'shrek',
+      phase: 1,
+      phaseDist: 0,
+      onionsRun: 0,
+      score: 0,
+      lane: 1,
+      visualLane: 1,
+      jumpY: 0,
+      velY: 0,
+      isJumping: false,
+      slideTimer: 0,
+      magnetTimer: 0,
+      potionTimer: 0,
+      bootsTimer: 0,
+      chaserDist: 100,
+      mudTimer: 0,
+      runTime: 0,
+      scrollOffset: 0,
+      spawnTimer: 1.0,
+      fairyTimer: 2.4,
+      fairyX: 0.5,
+      fairyWarnLane: -1,
+      fairyWarnTimer: 0,
+      npcSpawnedPhase: 0,
+      shake: 0
+    };
+
+    const obstacles = [];
+    const onions = [];
+    const powerups = [];
+    const bolts = [];
+    const particles = [];
+    const cameoNpcs = [];
+    const props = [];
+    const fireflies = [];
+    const clouds = [
+      { x: 0.12, y: 0.10, s: 0.9, v: 0.008 },
+      { x: 0.48, y: 0.07, s: 1.15, v: 0.006 },
+      { x: 0.82, y: 0.13, s: 0.85, v: 0.01 }
+    ];
+    for (let i = 0; i < 12; i++) {
+      props.push({ z: i / 12, side: -1, kind: i % 4 });
+      props.push({ z: i / 12 + 0.04, side: 1, kind: (i + 2) % 4 });
+    }
+    for (let i = 0; i < 18; i++) {
+      fireflies.push({ x: Math.random(), y: 0.25 + Math.random() * 0.65, p: Math.random() * Math.PI * 2 });
+    }
+
+    // =========================================================================
+    // 5. PERSONAGENS 2D: FRENTE (MENU / CAMEOS) E COSTAS (GAMEPLAY!)
+    // =========================================================================
+    function drawExpressiveEyes(c, lx, rx, y, r, lookDir, angry = false) {
+      for (const [idx, ex] of [lx, rx].entries()) {
+        c.beginPath();
+        c.ellipse(ex, y, r * 0.92, r * 1.08, 0, 0, Math.PI * 2);
+        strokeFill(c, '#ffffff', '#141210', 2);
+        const px = ex + lookDir * r * 0.25;
+        const py = y + 0.8;
+        c.fillStyle = idx === 0 ? '#5c3a18' : '#4a6b24';
+        c.beginPath();
+        c.arc(px, py, r * 0.56, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#101010';
+        c.beginPath();
+        c.arc(px, py, r * 0.32, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#ffffff';
+        c.beginPath();
+        c.arc(px - r * 0.22, py - r * 0.25, r * 0.24, 0, Math.PI * 2);
+        c.fill();
+        c.strokeStyle = '#141210';
+        c.lineWidth = 2.6;
+        c.beginPath();
+        if (angry) {
+          c.moveTo(ex - r, y - r * 1.15 + (idx === 0 ? 2 : -2));
+          c.lineTo(ex + r, y - r * 1.15 + (idx === 0 ? -2 : 2));
+        } else {
+          c.moveTo(ex - r * 0.95, y - r * 1.15);
+          c.quadraticCurveTo(ex, y - r * 1.55, ex + r * 0.95, y - r * 1.15);
+        }
+        c.stroke();
+      }
+    }
+
+    // Desenho de COSTAS para gameplay (estilo Subway Surfers!)
+    function drawPlayerBackView(c, charId, x, y, scale, t, opts = {}) {
+      const isJumping = Boolean(opts.isJumping);
+      const isSliding = Boolean(opts.isSliding);
+      const tilt = opts.tilt || 0;
+
+      c.save();
+      c.translate(x, y);
+      c.rotate(tilt);
+
+      const sqY = isSliding ? 0.56 : 1 + Math.sin(t * 14) * 0.04;
+      const sqX = isSliding ? 1.24 : 1 - Math.sin(t * 14) * 0.03;
+      c.scale(scale * sqX, scale * sqY);
+
+      const swing = isJumping ? 0.65 : Math.sin(t * 14) * 0.52;
+      const legL = isJumping ? -10 : Math.sin(t * 14) * 11;
+      const legR = isJumping ? -6 : Math.sin(t * 14 + Math.PI) * 11;
+
+      // Sombra no chão
+      c.fillStyle = 'rgba(0,0,0,0.32)';
+      c.beginPath();
+      c.ellipse(0, 4, 30, 10, 0, 0, Math.PI * 2);
+      c.fill();
+
+      // ---- BURRO (COSTAS) ----
+      if (charId === 'donkey') {
+        // Pernas traseiras cinzas + cascos
+        for (const [sx, ly] of [[-15, legL], [15, legR]]) {
+          drawRoundRect(c, sx - 6.5, -26 + ly, 13, 28, 6);
+          strokeFill(c, '#7e848f', '#181612', 2.8);
+          drawRoundRect(c, sx - 7.5, -4 + ly, 15, 7.5, 3);
+          strokeFill(c, '#242220', '#181612', 2.4);
+        }
+        // Corpo peludo visto de trás
+        c.beginPath();
+        c.ellipse(0, -38, 25, 22, 0, 0, Math.PI * 2);
+        strokeFill(c, '#8e949e', '#181612', 3.2);
+        drawCelShade(c, -8, -44, 10, 'rgba(255,255,255,0.16)');
+        // Rabo balançando
+        const tailWag = Math.sin(t * 12) * 14;
+        c.strokeStyle = '#6f7580';
+        c.lineWidth = 6;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(0, -28);
+        c.quadraticCurveTo(tailWag * 0.6, -14, tailWag, -6);
+        c.stroke();
+        c.beginPath();
+        c.ellipse(tailWag, -4, 6, 9, tailWag * -0.02, 0, Math.PI * 2);
+        strokeFill(c, '#241f1c', '#181612', 2.2);
+        // Orelhas altas expressivas
+        for (const [sx, ang] of [[-14, -0.22], [14, 0.22]]) {
+          c.save();
+          c.translate(sx, -88);
+          c.rotate(ang);
+          c.beginPath();
+          c.ellipse(0, 0, 8, 26, 0, 0, Math.PI * 2);
+          strokeFill(c, '#8e949e', '#181612', 2.8);
+          c.restore();
+        }
+        // Cabeça vista de trás + crina escura
+        c.beginPath();
+        c.ellipse(0, -68, 20, 18.5, 0, 0, Math.PI * 2);
+        strokeFill(c, '#8e949e', '#181612', 3.2);
+        // Crina preta descendo pela nuca
+        drawRoundRect(c, -5.5, -88, 11, 36, 5);
+        strokeFill(c, '#241f1c', '#181612', 2.4);
+        c.restore();
+        return;
+      }
+
+      // ---- SHREK & FIONA (COSTAS) ----
+      const isFiona = charId === 'fiona';
+      const skin = isFiona ? '#92d65c' : '#85c23b';
+      const skinHi = isFiona ? '#b6eb81' : '#a8de5b';
+      const shirt = isFiona ? '#2e7d32' : '#f2e8ce';
+      const vest = isFiona ? '#43a047' : '#5e3c23';
+
+      // Pernas e botas (Shrek)
+      if (!isFiona) {
+        for (const [sx, ly] of [[-14, legL], [14, legR]]) {
+          drawRoundRect(c, sx - 8.5, -28 + ly, 17, 26, 7);
+          strokeFill(c, '#5c4028', '#181612', 2.8);
+          drawRoundRect(c, sx - 9.5, -8 + ly, 19, 10, 4);
+          strokeFill(c, '#2b1b10', '#181612', 2.6);
+        }
+      }
+
+      // Braços balançando
+      for (const [sx, rot] of [[-26, swing], [26, -swing]]) {
+        c.save();
+        c.translate(sx, -56);
+        c.rotate(rot);
+        drawRoundRect(c, -7, -4, 14, 29, 7);
+        strokeFill(c, shirt, '#181612', 2.8);
+        c.beginPath();
+        c.arc(0, 26, 8, 0, Math.PI * 2);
+        strokeFill(c, skin, '#181612', 2.6);
+        c.restore();
+      }
+
+      // Tronco visto de costas
+      if (isFiona) {
+        // Vestido verde escuro longo com acabamento dourado
+        c.beginPath();
+        c.moveTo(-18, -42); c.lineTo(18, -42); c.lineTo(31, 4); c.lineTo(-31, 4);
+        c.closePath();
+        strokeFill(c, '#1c6322', '#181612', 3.2);
+        c.strokeStyle = '#ffd54f';
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(-29, 0); c.lineTo(29, 0);
+        c.stroke();
+        drawRoundRect(c, -18, -68, 36, 30, 12);
+        strokeFill(c, '#2c8233', '#181612', 3);
+        c.fillStyle = '#ffd54f';
+        c.fillRect(-18, -44, 36, 6);
+      } else {
+        // Túnica creme do Shrek
+        drawRoundRect(c, -25, -69, 50, 45, 16);
+        strokeFill(c, shirt, '#181612', 3.2);
+        // Colete marrom nas costas com amarração cruzada
+        drawRoundRect(c, -25, -67, 50, 30, 12);
+        strokeFill(c, vest, '#181612', 3);
+        c.strokeStyle = '#2e1d10';
+        c.lineWidth = 2.6;
+        c.beginPath();
+        c.moveTo(-10, -64); c.lineTo(10, -40);
+        c.moveTo(10, -64); c.lineTo(-10, -40);
+        c.stroke();
+        // Cinto de couro escuro
+        c.fillStyle = '#26170d';
+        c.fillRect(-24, -34, 48, 8.5);
+        c.strokeStyle = '#181612';
+        c.lineWidth = 2.4;
+        c.strokeRect(-24, -34, 48, 8.5);
+      }
+
+      // Orelhas de ogro em trompete (simétricas)
+      for (const sx of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(sx * 19, -87);
+        c.lineTo(sx * 36, -101);
+        c.lineTo(sx * 29, -84);
+        c.closePath();
+        strokeFill(c, skin, '#181612', 2.8);
+      }
+
+      // Cabeça redonda vista de trás (SEM olhos/boca!)
+      c.beginPath();
+      c.arc(0, -84, isFiona ? 21 : 23, 0, Math.PI * 2);
+      strokeFill(c, skin, '#181612', 3.2);
+      drawCelShade(c, -6, -94, 8, skinHi);
+
+      // Cabelo ruivo comprido e trança balançando nas costas da Fiona
+      if (isFiona) {
+        c.beginPath();
+        c.arc(0, -88, 22, Math.PI * 0.92, Math.PI * 2.08);
+        strokeFill(c, '#bf4215', '#181612', 2.8);
+        // Tiara dourada
+        c.beginPath();
+        c.moveTo(-11, -105); c.lineTo(-6, -115); c.lineTo(0, -107); c.lineTo(6, -115); c.lineTo(11, -105);
+        c.closePath();
+        strokeFill(c, '#ffd54f', '#181612', 2.4);
+        // Trança balançando
+        const sway = Math.sin(t * 14) * 6;
+        c.save();
+        c.translate(0, -76);
+        c.rotate(sway * 0.03);
+        for (let i = 0; i < 4; i++) {
+          drawRoundRect(c, -8.5 + i * 0.4, i * 11, 17 - i * 0.8, 13, 6);
+          strokeFill(c, '#bf4215', '#181612', 2.5);
+        }
+        // Laço dourado na ponta da trança
+        c.beginPath();
+        c.arc(0, 46, 5.5, 0, Math.PI * 2);
+        strokeFill(c, '#ffd54f', '#181612', 2);
+        c.restore();
+      }
+
+      c.restore();
+    }
+
+    // Desenho de FRENTE (para os retratos do Menu e Cameos na beira da pista)
+    function drawCharacterFront(targetCtx, charId, x, y, scale, t, opts = {}) {
+      const waving = Boolean(opts.waving);
+      targetCtx.save();
+      targetCtx.translate(x, y);
+      targetCtx.scale(scale, scale);
+
+      if (!opts.noShadow) {
+        targetCtx.fillStyle = 'rgba(0,0,0,0.28)';
+        targetCtx.beginPath();
+        targetCtx.ellipse(0, 4, 28, 9, 0, 0, Math.PI * 2);
+        targetCtx.fill();
+      }
+
+      // BISCOITO (GINGY)
+      if (charId === 'gingy') {
+        for (const sx of [-12, 12]) { drawRoundRect(targetCtx, sx - 5, -18, 10, 20, 5); strokeFill(targetCtx, '#c47b35', '#1b1108', 2.6); }
+        drawRoundRect(targetCtx, -18, -48, 36, 34, 13); strokeFill(targetCtx, '#c47b35', '#1b1108', 3);
+        targetCtx.beginPath(); targetCtx.arc(0, -61, 16, 0, Math.PI * 2); strokeFill(targetCtx, '#c47b35', '#1b1108', 3);
+        drawExpressiveEyes(targetCtx, -6, 6, -63, 3.8, 0, false);
+        targetCtx.strokeStyle = '#e53935'; targetCtx.lineWidth = 2.4;
+        targetCtx.beginPath(); targetCtx.arc(0, -56, 6, 0.15 * Math.PI, 0.85 * Math.PI); targetCtx.stroke();
+        for (const by of [-37, -26]) { targetCtx.beginPath(); targetCtx.arc(0, by, 3.8, 0, Math.PI * 2); strokeFill(targetCtx, by === -37 ? '#ff5252' : '#40c4ff', '#1b1108', 1.5); }
+        targetCtx.restore(); return;
+      }
+
+      // GATO DE BOTAS
+      if (charId === 'puss') {
+        for (const sx of [-10, 10]) { drawRoundRect(targetCtx, sx - 5, -16, 10, 18, 4); strokeFill(targetCtx, '#241812', '#120e0c', 2.4); }
+        drawRoundRect(targetCtx, -15, -40, 30, 28, 11); strokeFill(targetCtx, '#e68f32', '#1b1108', 2.8);
+        targetCtx.beginPath(); targetCtx.moveTo(-16, -38); targetCtx.lineTo(16, -38); targetCtx.lineTo(22, -16); targetCtx.lineTo(-22, -16); targetCtx.closePath(); strokeFill(targetCtx, '#2b2421', '#120e0c', 2.4);
+        targetCtx.beginPath(); targetCtx.arc(0, -51, 15, 0, Math.PI * 2); strokeFill(targetCtx, '#e68f32', '#1b1108', 2.8);
+        drawExpressiveEyes(targetCtx, -5.5, 5.5, -52, 4.2, 0, false);
+        targetCtx.fillStyle = '#ff8a80'; targetCtx.beginPath(); targetCtx.moveTo(-3, -47); targetCtx.lineTo(3, -47); targetCtx.lineTo(0, -43); targetCtx.closePath(); targetCtx.fill();
+        drawRoundRect(targetCtx, -19, -65, 38, 7, 3); strokeFill(targetCtx, '#332218', '#120e0c', 2.4);
+        targetCtx.beginPath(); targetCtx.arc(0, -67, 9, Math.PI, Math.PI * 2); strokeFill(targetCtx, '#332218', '#120e0c', 2.4);
+        targetCtx.restore(); return;
+      }
+
+      // BURRO
+      if (charId === 'donkey') {
+        for (const sx of [-16, 16]) {
+          drawRoundRect(targetCtx, sx - 6, -24, 12, 26, 6); strokeFill(targetCtx, '#848a94', '#181612', 2.8);
+          drawRoundRect(targetCtx, sx - 7, -4, 14, 7, 3); strokeFill(targetCtx, '#242220', '#181612', 2.2);
+        }
+        targetCtx.beginPath(); targetCtx.ellipse(0, -34, 24, 20, 0, 0, Math.PI * 2); strokeFill(targetCtx, '#8e949e', '#181612', 3);
+        for (const [sx, ang] of [[-15, -0.25], [15, 0.25]]) {
+          targetCtx.save(); targetCtx.translate(sx, -84); targetCtx.rotate(ang);
+          targetCtx.beginPath(); targetCtx.ellipse(0, 0, 8.5, 25, 0, 0, Math.PI * 2); strokeFill(targetCtx, '#8e949e', '#181612', 2.8);
+          targetCtx.fillStyle = '#e8a5b8'; targetCtx.beginPath(); targetCtx.ellipse(0, 2, 4, 17, 0, 0, Math.PI * 2); targetCtx.fill();
+          targetCtx.restore();
+        }
+        targetCtx.beginPath(); targetCtx.moveTo(-7, -80); targetCtx.lineTo(0, -93); targetCtx.lineTo(7, -80); targetCtx.closePath(); strokeFill(targetCtx, '#241f1c', '#181612', 2.2);
+        targetCtx.beginPath(); targetCtx.ellipse(0, -64, 20.5, 18.5, 0, 0, Math.PI * 2); strokeFill(targetCtx, '#8e949e', '#181612', 3);
+        targetCtx.beginPath(); targetCtx.ellipse(0, -55, 14, 10, 0, 0, Math.PI * 2); strokeFill(targetCtx, '#dce0e6', '#181612', 2.5);
+        targetCtx.fillStyle = '#3b3532'; targetCtx.beginPath(); targetCtx.arc(-5, -57, 2.2, 0, Math.PI * 2); targetCtx.arc(5, -57, 2.2, 0, Math.PI * 2); targetCtx.fill();
+        drawExpressiveEyes(targetCtx, -7.5, 7.5, -69, 5.2, 0, false);
+        targetCtx.strokeStyle = '#181612'; targetCtx.lineWidth = 2.4;
+        targetCtx.beginPath(); targetCtx.arc(0, -51, 8.5, 0.12 * Math.PI, 0.88 * Math.PI); targetCtx.stroke();
+        targetCtx.restore(); return;
+      }
+
+      // SHREK E FIONA
+      const isFiona = charId === 'fiona';
+      const skin = isFiona ? '#92d65c' : '#85c23b';
+      const skinHi = isFiona ? '#b6eb81' : '#a8de5b';
+      const shirt = isFiona ? '#2e7d32' : '#f2e8ce';
+      const vest = isFiona ? '#43a047' : '#5e3c23';
+
+      if (!isFiona) {
+        for (const sx of [-14, 14]) { drawRoundRect(targetCtx, sx - 8, -26, 16, 28, 7); strokeFill(targetCtx, '#4a3426', '#181612', 2.8); }
+      }
+      const armRotR = waving ? -2.25 + Math.sin(t * 14) * 0.35 : -0.15;
+      for (const pair of [[-26, 0.15], [26, armRotR]]) {
+        targetCtx.save(); targetCtx.translate(pair[0], -56); targetCtx.rotate(pair[1]);
+        drawRoundRect(targetCtx, -7, -4, 14, 28, 7); strokeFill(targetCtx, shirt, '#181612', 2.8);
+        targetCtx.beginPath(); targetCtx.arc(0, 26, 7.8, 0, Math.PI * 2); strokeFill(targetCtx, skin, '#181612', 2.6);
+        targetCtx.restore();
+      }
+      if (isFiona) {
+        targetCtx.beginPath(); targetCtx.moveTo(-18, -42); targetCtx.lineTo(18, -42); targetCtx.lineTo(29, 2); targetCtx.lineTo(-29, 2); targetCtx.closePath(); strokeFill(targetCtx, '#1e6924', '#181612', 3);
+        drawRoundRect(targetCtx, -18, -68, 36, 30, 12); strokeFill(targetCtx, '#2e8c36', '#181612', 3);
+        targetCtx.fillStyle = '#ffd54f'; targetCtx.fillRect(-18, -44, 36, 6);
+      } else {
+        drawRoundRect(targetCtx, -24, -68, 48, 44, 16); strokeFill(targetCtx, shirt, '#181612', 3);
+        drawRoundRect(targetCtx, -24, -66, 48, 28, 12); strokeFill(targetCtx, vest, '#181612', 3);
+        targetCtx.fillStyle = '#291a10'; targetCtx.fillRect(-23, -34, 46, 8);
+        targetCtx.fillStyle = '#ffd54f'; targetCtx.fillRect(-7, -35, 14, 10);
+      }
+      for (const sx of [-1, 1]) {
+        targetCtx.beginPath(); targetCtx.moveTo(sx * 18, -88); targetCtx.lineTo(sx * 34, -100); targetCtx.lineTo(sx * 28, -85); targetCtx.closePath(); strokeFill(targetCtx, skin, '#181612', 2.7);
+      }
+      targetCtx.beginPath(); targetCtx.arc(0, -84, isFiona ? 20.5 : 22.5, 0, Math.PI * 2); strokeFill(targetCtx, skin, '#181612', 3);
+      drawCelShade(targetCtx, -6, -94, 8, skinHi);
+      if (isFiona) {
+        targetCtx.beginPath(); targetCtx.arc(0, -89, 21.5, Math.PI, Math.PI * 2); strokeFill(targetCtx, '#bf4215', '#181612', 2.8);
+        drawRoundRect(targetCtx, -7, -70, 14, 34, 7); strokeFill(targetCtx, '#bf4215', '#181612', 2.8);
+        targetCtx.beginPath(); targetCtx.moveTo(-10, -104); targetCtx.lineTo(-5, -114); targetCtx.lineTo(0, -106); targetCtx.lineTo(5, -114); targetCtx.lineTo(10, -104); targetCtx.closePath(); strokeFill(targetCtx, '#ffd54f', '#181612', 2.2);
+      }
+      drawExpressiveEyes(targetCtx, -8.2, 8.2, -87, isFiona ? 4.4 : 4.8, 0, false);
+      targetCtx.beginPath(); targetCtx.ellipse(0, -81, 4.2, 3.2, 0, 0, Math.PI * 2); strokeFill(targetCtx, skinHi, '#181612', 1.8);
+      targetCtx.strokeStyle = '#181612'; targetCtx.lineWidth = 2.4;
+      targetCtx.beginPath(); targetCtx.arc(0, -75, 8.5, 0.15 * Math.PI, 0.85 * Math.PI); targetCtx.stroke();
+      targetCtx.restore();
+    }
+
+    function drawVillagers() {
+      const closeness = Math.max(0, 1 - state.chaserDist / 100);
+      const baseY = H + 70 - closeness * 115;
+      [0.22, 0.39, 0.61, 0.78].forEach((px, i) => {
+        const x = W * px + Math.sin(state.runTime * 6 + i) * 5;
+        const y = baseY + Math.sin(state.runTime * 12 + i * 2) * 5;
+        ctx.save();
+        ctx.translate(x, y);
+        if (i % 2 === 0) {
+          ctx.strokeStyle = '#4a2e19'; ctx.lineWidth = 7;
+          ctx.beginPath(); ctx.moveTo(18, -32); ctx.lineTo(28, -76); ctx.stroke();
+          const fH = 22 + Math.sin(state.runTime * 22 + i) * 6;
+          ctx.beginPath(); ctx.moveTo(18, -76); ctx.quadraticCurveTo(28, -76 - fH, 38, -76); ctx.closePath();
+          strokeFill(ctx, '#ff6d00', '#3d1500', 2);
+          ctx.beginPath(); ctx.arc(28, -74, 8, 0, Math.PI * 2); ctx.fillStyle = '#ffee58'; ctx.fill();
+        } else {
+          ctx.strokeStyle = '#5c3c24'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.moveTo(-20, -28); ctx.lineTo(-26, -86); ctx.stroke();
+          ctx.strokeStyle = '#b0bec5'; ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(-34, -84); ctx.lineTo(-18, -84);
+          ctx.moveTo(-34, -84); ctx.lineTo(-34, -100);
+          ctx.moveTo(-26, -84); ctx.lineTo(-26, -102);
+          ctx.moveTo(-18, -84); ctx.lineTo(-18, -100);
+          ctx.stroke();
+        }
+        drawRoundRect(ctx, -22, -46, 44, 54, 14);
+        strokeFill(ctx, i % 2 === 0 ? '#6d4c41' : '#546e7a', '#16110e', 3);
+        ctx.beginPath(); ctx.arc(0, -60, 17, 0, Math.PI * 2);
+        strokeFill(ctx, '#f0c08a', '#16110e', 3);
+        drawExpressiveEyes(ctx, -6.2, 6.2, -62, 3.6, 0, true);
+        ctx.strokeStyle = '#16110e'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(0, -51, 6, 1.15 * Math.PI, 1.85 * Math.PI); ctx.stroke();
+        ctx.restore();
+      });
+    }
+
+    function drawFairyGodmother() {
+      const fx = W * state.fairyX;
+      const fy = H * 0.21 + Math.sin(state.runTime * 4) * 8;
+      ctx.save();
+      ctx.translate(fx, fy);
+      ctx.fillStyle = 'rgba(205, 232, 255, 0.78)';
+      ctx.strokeStyle = '#4a148c';
+      ctx.lineWidth = 2.2;
+      for (const sx of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(sx * 24, -12, 22, 12, sx * -0.4 + Math.sin(state.runTime * 18) * 0.15, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(-14, -8); ctx.lineTo(14, -8); ctx.lineTo(22, 28); ctx.lineTo(-22, 28);
+      ctx.closePath();
+      strokeFill(ctx, '#5c9ce6', '#1b2c4a', 2.8);
+      ctx.beginPath(); ctx.arc(0, -26, 16, 0, Math.PI * 2); strokeFill(ctx, '#eceff1', '#263238', 2.6);
+      ctx.beginPath(); ctx.arc(0, -21, 12.5, 0, Math.PI * 2); strokeFill(ctx, '#ffe0b2', '#26180e', 2.2);
+      drawExpressiveEyes(ctx, -4.5, 4.5, -23, 3.1, 0, false);
+      ctx.strokeStyle = '#90caf9'; ctx.lineWidth = 1.6;
+      ctx.strokeRect(-9.5, -26.5, 8.5, 7); ctx.strokeRect(1, -26.5, 8.5, 7);
+      ctx.strokeStyle = '#c2185b'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, -16, 4.5, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      ctx.strokeStyle = '#ffe082'; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.moveTo(16, -2); ctx.lineTo(34, -22); ctx.stroke();
+      ctx.beginPath(); ctx.arc(36, -24, 6.5, 0, Math.PI * 2); strokeFill(ctx, '#fff59d', '#ff6f00', 2);
+      ctx.restore();
+    }
+
+    function renderMenuPreviews() {
+      [['preview-shrek', 'shrek', 0.56], ['preview-fiona', 'fiona', 0.56], ['preview-donkey', 'donkey', 0.60]].forEach(([elId, id, sc]) => {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        const c = el.getContext('2d');
+        c.clearRect(0, 0, 84, 84);
+        drawCharacterFront(c, id, 42, 77, sc, 0.3, { noShadow: true });
+      });
+    }
+
+    // =========================================================================
+    // 6. CENÁRIOS, 5 BIOMAS RICOS E OBSTÁCULOS
+    // =========================================================================
+    function drawBackground(p) {
+      const horizonY = H * 0.30;
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+      skyGrad.addColorStop(0, p.skyTop);
+      skyGrad.addColorStop(1, p.skyBot);
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, W, horizonY + 4);
+
+      if (p.biome === 'magic') {
+        ctx.save();
+        const aGrad = ctx.createLinearGradient(0, 0, W, horizonY);
+        aGrad.addColorStop(0, 'rgba(255, 110, 210, 0.18)');
+        aGrad.addColorStop(0.5, 'rgba(255, 220, 110, 0.18)');
+        aGrad.addColorStop(1, 'rgba(130, 220, 255, 0.18)');
+        ctx.fillStyle = aGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, horizonY * 0.45);
+        for (let x = 0; x <= W; x += 40) ctx.lineTo(x, horizonY * 0.32 + Math.sin(x * 0.015 + state.runTime * 1.4) * 18);
+        ctx.lineTo(W, horizonY); ctx.lineTo(0, horizonY); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+
+      if (p.moon) {
+        ctx.fillStyle = 'rgba(255, 250, 210, 0.9)';
+        for (let i = 0; i < 28; i++) {
+          const sx = ((i * 97) % 100) / 100 * W;
+          const sy = ((i * 53) % 100) / 100 * (horizonY * 0.8);
+          const r = 1 + (Math.sin(state.runTime * 3.5 + i) > 0.3 ? 1.2 : 0);
+          ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      ctx.save();
+      ctx.beginPath(); ctx.arc(W * 0.78, horizonY * 0.42, p.moon ? 25 : 29, 0, Math.PI * 2);
+      ctx.fillStyle = p.sun; ctx.fill();
+      ctx.strokeStyle = p.moon ? 'rgba(255,255,255,0.4)' : 'rgba(255,190,60,0.45)';
+      ctx.lineWidth = 6; ctx.stroke();
+      ctx.restore();
+
+      clouds.forEach(c => {
+        const cx = ((c.x + state.runTime * c.v) % 1.2 - 0.1) * W;
+        const cy = H * c.y;
+        ctx.save(); ctx.translate(cx, cy); ctx.scale(c.s, c.s);
+        ctx.fillStyle = p.moon ? 'rgba(180, 170, 220, 0.26)' : 'rgba(255, 255, 255, 0.88)';
+        ctx.beginPath();
+        ctx.arc(-26, 6, 16, 0, Math.PI * 2); ctx.arc(-6, -4, 22, 0, Math.PI * 2);
+        ctx.arc(18, 0, 18, 0, Math.PI * 2); ctx.arc(34, 8, 13, 0, Math.PI * 2);
+        ctx.closePath(); ctx.fill(); ctx.restore();
+      });
+
+      if (p.biome === 'magic') {
+        const dx = ((state.runTime * 0.08) % 1.3 - 0.15) * W;
+        const dy = horizonY * 0.32 + Math.sin(state.runTime * 3) * 10;
+        const flap = Math.sin(state.runTime * 7) * 14;
+        ctx.save(); ctx.translate(dx, dy); ctx.fillStyle = '#1d0921';
+        ctx.beginPath(); ctx.ellipse(0, 0, 26, 9, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(-28, -24 + flap); ctx.lineTo(6, -6); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(4, -4); ctx.lineTo(28, -22 + flap); ctx.lineTo(14, 0); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(0, horizonY + 2);
+      for (let x = 0; x <= W + 60; x += 60) {
+        const mh = Math.sin(x * 0.011 + 1.2) * 26 + Math.cos(x * 0.023) * 14 + 34;
+        ctx.lineTo(x, horizonY - mh);
+      }
+      ctx.lineTo(W, horizonY + 2); ctx.closePath();
+      strokeFill(ctx, p.hills, '#1d2b1f', 2.5);
+
+      if (p.biome === 'farfar') {
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 250, 230, 0.96)'; ctx.strokeStyle = '#3b2416'; ctx.lineWidth = 3;
+        ctx.font = 'bold 13px Fredoka, sans-serif'; ctx.textAlign = 'center';
+        ctx.strokeText('TÃO TÃO DISTANTE', W * 0.5, horizonY - 22);
+        ctx.fillText('TÃO TÃO DISTANTE', W * 0.5, horizonY - 22);
+        ctx.restore();
+      }
+
+      if (p.biome === 'duloc') {
+        ctx.save(); ctx.translate(W * 0.5, horizonY + 2);
+        ctx.fillStyle = '#e8e2d5'; ctx.strokeStyle = '#2e2a24'; ctx.lineWidth = 2.5;
+        ctx.fillRect(-38, -56, 76, 58); ctx.strokeRect(-38, -56, 76, 58);
+        ctx.fillRect(-16, -98, 32, 100); ctx.strokeRect(-16, -98, 32, 100);
+        ctx.beginPath(); ctx.moveTo(-21, -98); ctx.lineTo(0, -124); ctx.lineTo(21, -98); ctx.closePath();
+        strokeFill(ctx, '#c62828', '#2b0909', 2.2); ctx.restore();
+      }
+
+      if (p.biome === 'forest') {
+        for (let i = 0; i < 4; i++) {
+          const ex = W * (0.12 + i * 0.25), ey = horizonY - 12;
+          if (Math.sin(state.runTime * 2.5 + i * 3) > -0.8) {
+            ctx.fillStyle = '#fff176';
+            ctx.beginPath(); ctx.arc(ex - 4, ey, 2.2, 0, Math.PI * 2); ctx.arc(ex + 4, ey, 2.2, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      }
+
+      const gGrad = ctx.createLinearGradient(0, horizonY, 0, H);
+      gGrad.addColorStop(0, p.ground); gGrad.addColorStop(1, '#1d2e18');
+      ctx.fillStyle = gGrad; ctx.fillRect(0, horizonY, W, H - horizonY);
+
+      const topL = project(-0.5, 0.02).x, topR = project(2.5, 0.02).x;
+      const botL = project(-0.5, 1.05).x, botR = project(2.5, 1.05).x;
+      ctx.beginPath(); ctx.moveTo(topL, horizonY); ctx.lineTo(topR, horizonY); ctx.lineTo(botR, H); ctx.lineTo(botL, H); ctx.closePath();
+      strokeFill(ctx, p.road, '#2e1d10', 4);
+
+      ctx.save();
+      ctx.strokeStyle = p.roadDark; ctx.lineWidth = 3; ctx.globalAlpha = 0.65;
+      ctx.setLineDash([24, 28]); ctx.lineDashOffset = -(state.scrollOffset * 180) % 52;
+      for (const laneSep of [0.5, 1.5]) {
+        const pTop = project(laneSep, 0.03), pBot = project(laneSep, 1.04);
+        ctx.beginPath(); ctx.moveTo(pTop.x, horizonY); ctx.lineTo(pBot.x, H); ctx.stroke();
+      }
+      ctx.restore();
+
+      for (let i = 0; i < 6; i++) {
+        const z = ((i / 6) + state.scrollOffset * 0.65) % 1;
+        const lp = project(-0.48, z), rp = project(2.48, z);
+        ctx.strokeStyle = 'rgba(60, 35, 15, 0.12)'; ctx.lineWidth = 1.5 + z * 1.8;
+        ctx.beginPath(); ctx.moveTo(lp.x, lp.y); ctx.lineTo(rp.x, rp.y); ctx.stroke();
+      }
+
+      if (p.biome === 'forest') {
+        fireflies.forEach(f => {
+          const alpha = 0.35 + 0.55 * Math.sin(state.runTime * 4 + f.p);
+          ctx.fillStyle = `rgba(255, 244, 130, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(f.x * W + Math.sin(state.runTime + f.p) * 10, f.y * H, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+    }
+
+    function drawSceneryProp(t, p) {
+      const roadEdge = project(t.side < 0 ? -0.58 : 2.58, t.z);
+      const s = roadEdge.scale * 1.15;
+      ctx.save(); ctx.translate(roadEdge.x + t.side * (50 * s), roadEdge.y); ctx.scale(s, s);
+      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(0, 2, 26, 8, 0, 0, Math.PI * 2); ctx.fill();
+
+      if (p.biome === 'swamp' && t.kind === 0) {
+        ctx.fillStyle = '#5c3c24'; ctx.fillRect(-5, -56, 10, 56);
+        drawRoundRect(ctx, -34, -84, 68, 32, 5); strokeFill(ctx, '#b07d4b', '#1c1209', 2.6);
+        ctx.fillStyle = '#241409'; ctx.font = 'bold 8.5px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('CUIDADO:', 0, -70); ctx.fillText('OGRO!', 0, -58);
+      } else if (p.biome === 'swamp' && t.kind === 1) {
+        drawRoundRect(ctx, -22, -74, 44, 74, 4); strokeFill(ctx, '#7d512d', '#1c1209', 3);
+        ctx.beginPath(); ctx.moveTo(-28, -72); ctx.lineTo(0, -96); ctx.lineTo(28, -72); ctx.closePath(); strokeFill(ctx, '#59381e', '#1c1209', 3);
+        ctx.fillStyle = '#fff59d'; ctx.beginPath(); ctx.arc(0, -48, 7, 0.3, Math.PI * 1.7); ctx.fill();
+      } else if (p.biome === 'swamp' && t.kind === 2) {
+        ctx.beginPath(); ctx.moveTo(-36, 0); ctx.quadraticCurveTo(-30, -58, 0, -68); ctx.quadraticCurveTo(30, -58, 36, 0); ctx.closePath();
+        strokeFill(ctx, '#5c3b20', '#1c1209', 3);
+        ctx.fillStyle = '#ffe082'; ctx.beginPath(); ctx.arc(0, -34, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#1c1209'; ctx.lineWidth = 2.4; ctx.stroke();
+      } else if (p.biome === 'forest' && t.kind === 0) {
+        drawRoundRect(ctx, -10, -48, 20, 48, 6); strokeFill(ctx, '#e8dec8', '#1a1a1a', 2.6);
+        ctx.beginPath(); ctx.ellipse(0, -48, 34, 18, 0, Math.PI, Math.PI * 2); strokeFill(ctx, '#d93848', '#1a1a1a', 2.8);
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-14, -56, 4.5, 0, Math.PI * 2); ctx.arc(10, -58, 5, 0, Math.PI * 2); ctx.fill();
+      } else if (p.biome === 'duloc' && t.kind === 0) {
+        ctx.fillStyle = '#4e342e'; ctx.fillRect(-4, -96, 8, 96);
+        ctx.beginPath(); ctx.moveTo(4, -92); ctx.lineTo(44, -80); ctx.lineTo(4, -64); ctx.closePath(); strokeFill(ctx, '#c62828', '#2b0909', 2.4);
+      } else if (p.biome === 'farfar' && t.kind === 0) {
+        ctx.beginPath(); ctx.moveTo(-8, 0); ctx.quadraticCurveTo(-4, -50, 6, -104); ctx.lineTo(14, -104); ctx.quadraticCurveTo(4, -50, 8, 0); ctx.closePath(); strokeFill(ctx, p.trunk, '#1a120a', 2.6);
+        for (const a of [-2.4, -1.6, -0.7, 0.2, 0.9]) {
+          ctx.save(); ctx.translate(10, -104); ctx.rotate(a);
+          ctx.beginPath(); ctx.ellipse(22, 0, 22, 7, 0, 0, Math.PI * 2); strokeFill(ctx, p.leaf, '#162413', 2.2); ctx.restore();
+        }
+      } else if (p.biome === 'magic' && t.kind === 0) {
+        drawRoundRect(ctx, -8, -74, 16, 74, 6); strokeFill(ctx, '#4a148c', '#1a0633', 2.8);
+        ctx.beginPath(); ctx.arc(0, -82, 14, 0, Math.PI * 2); strokeFill(ctx, '#ff80ab', '#fff59d', 3);
+      } else {
+        ctx.beginPath(); ctx.moveTo(-12, 0); ctx.quadraticCurveTo(-8, -42, -16, -92); ctx.lineTo(14, -92); ctx.quadraticCurveTo(8, -42, 14, 0); ctx.closePath(); strokeFill(ctx, p.trunk, '#1a120a', 3);
+        ctx.beginPath(); ctx.arc(-22, -98, 28, 0, Math.PI * 2); ctx.arc(0, -118, 34, 0, Math.PI * 2); ctx.arc(24, -96, 26, 0, Math.PI * 2); strokeFill(ctx, p.leaf, '#162413', 3);
+        ctx.fillStyle = p.leafHi; ctx.beginPath(); ctx.arc(-8, -124, 15, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawOnion(x, y, s, isGold) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      if (isGold) { ctx.fillStyle = 'rgba(255, 225, 80, 0.34)'; ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill(); }
+      ctx.beginPath(); ctx.moveTo(0, -22); ctx.bezierCurveTo(22, -8, 22, 16, 0, 16); ctx.bezierCurveTo(-22, 16, -22, -8, 0, -22);
+      strokeFill(ctx, isGold ? '#ffd43b' : '#b86be0', '#1d1221', 3);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.ellipse(-6, -2, 3.5, 7, 0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, -19); ctx.lineTo(-6, -28); ctx.moveTo(0, -19); ctx.lineTo(5, -29);
+      ctx.strokeStyle = '#5cd64b'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawPowerup(x, y, s, type) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      const colors = { magnet: '#ff5252', potion: '#e040fb', waffle: '#ffb300', boots: '#8d6e63' };
+      const icons = { magnet: '🧲', potion: '🧪', waffle: '🧇', boots: '🥾' };
+      ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); strokeFill(ctx, colors[type] || '#ff5252', '#181818', 3);
+      ctx.font = 'bold 21px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(icons[type] || '🧲', 0, 1); ctx.restore();
+    }
+
+    function drawObstacle(o) {
+      const p = project(o.lane, o.z);
+      ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.scale, p.scale);
+      if (o.type === 'mud') {
+        ctx.beginPath(); ctx.ellipse(0, 4, 48, 18, 0, 0, Math.PI * 2); strokeFill(ctx, '#52371e', '#26180b', 3);
+      } else if (o.type === 'jump') {
+        drawRoundRect(ctx, -48, -28, 96, 30, 12); strokeFill(ctx, '#825330', '#1e1209', 3.5);
+        ctx.beginPath(); ctx.ellipse(44, -13, 8, 14, 0, 0, Math.PI * 2); strokeFill(ctx, '#d9ad7c', '#1e1209', 2.5);
+      } else if (o.type === 'slide') {
+        ctx.fillStyle = '#5c3a21'; ctx.strokeStyle = '#1b1109'; ctx.lineWidth = 3;
+        ctx.fillRect(-48, -96, 12, 98); ctx.strokeRect(-48, -96, 12, 98);
+        ctx.fillRect(36, -96, 12, 98); ctx.strokeRect(36, -96, 12, 98);
+        drawRoundRect(ctx, -56, -94, 112, 30, 12); strokeFill(ctx, '#6e4427', '#1b1109', 3.5);
+      } else {
+        for (const bx of [-34, -10, 14, 34]) { drawRoundRect(ctx, bx - 7, -64, 14, 68, 4); strokeFill(ctx, '#8c5b37', '#1c120a', 2.8); }
+        drawRoundRect(ctx, -44, -48, 88, 13, 4); strokeFill(ctx, '#a36d45', '#1c120a', 2.5);
+        drawRoundRect(ctx, -44, -24, 88, 13, 4); strokeFill(ctx, '#a36d45', '#1c120a', 2.5);
+      }
+      ctx.restore();
+    }
+
+    function spawnWave() {
+      const p = PHASES[state.phase - 1];
+      const blocked = new Set();
+      const lane1 = Math.floor(Math.random() * 3);
+      const r = Math.random();
+      const type1 = r < p.mudChance ? 'mud' : r < 0.48 ? 'jump' : r < 0.75 ? 'slide' : 'block';
+      obstacles.push({ lane: lane1, z: 0.04, type: type1, hit: false });
+      blocked.add(lane1);
+
+      if (Math.random() < p.doubleChance) {
+        const others = [0, 1, 2].filter(l => l !== lane1);
+        const lane2 = others[Math.floor(Math.random() * others.length)];
+        const type2 = Math.random() < 0.4 ? 'jump' : Math.random() < 0.72 ? 'slide' : 'block';
+        obstacles.push({ lane: lane2, z: 0.04, type: type2, hit: false });
+        blocked.add(lane2);
+      }
+
+      const free = [0, 1, 2].filter(l => !blocked.has(l));
+      if (free.length > 0 && Math.random() < 0.88) {
+        const oLane = free[Math.floor(Math.random() * free.length)];
+        const count = 3 + Math.floor(Math.random() * 2);
+        for (let i = 0; i < count; i++) {
+          onions.push({ lane: oLane, visualLane: oLane, z: 0.02 - i * 0.065, isGold: Math.random() < 0.14, collected: false });
+        }
+      }
+      if (free.length > 0 && Math.random() < 0.2) {
+        const pLane = free[Math.floor(Math.random() * free.length)];
+        const rp = Math.random();
+        const pType = rp < 0.3 ? 'magnet' : rp < 0.55 ? 'potion' : rp < 0.8 ? 'waffle' : 'boots';
+        powerups.push({ lane: pLane, z: -0.05, type: pType, collected: false });
+      }
+    }
+
+    // =========================================================================
+    // 7. UI, CONTROLES E LOOP PRINCIPAL
+    // =========================================================================
+    const elMenu = document.getElementById('menu-screen');
+    const elHud = document.getElementById('hud');
+    const elTouch = document.getElementById('touch-controls');
+    const elPause = document.getElementById('pause-screen');
+    const elGO = document.getElementById('gameover-screen');
+    const elVic = document.getElementById('victory-screen');
+    const elDanger = document.getElementById('danger-overlay');
+
+    let toastTimer = null, bannerTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      document.getElementById('toast-text').textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 2400);
+    }
+    function showBanner(p) {
+      const b = document.getElementById('stage-banner');
+      document.getElementById('banner-sub').textContent = `Fase ${p.id} de 15`;
+      document.getElementById('banner-title').textContent = p.name;
+      b.classList.remove('hidden');
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => b.classList.add('hidden'), 2300);
+    }
+    function refreshMenu() {
+      document.getElementById('menu-best').textContent = `${saveData.bestStage} / 15`;
+      document.getElementById('menu-onions').textContent = `🧅 ${saveData.totalOnions}`;
+      const fionaOk = isCharUnlocked('fiona'), donkeyOk = isCharUnlocked('donkey');
+      document.querySelectorAll('.char-slot').forEach(btn => {
+        const id = btn.dataset.char, ok = isCharUnlocked(id);
+        btn.classList.toggle('locked', !ok);
+        btn.classList.toggle('selected', id === state.selectedChar && ok);
+      });
+      document.getElementById('lock-fiona').textContent = fionaOk ? '✅ Liberada' : '🔒 Fase 5';
+      document.getElementById('lock-donkey').textContent = donkeyOk ? '✅ Liberado' : '🔒 Fase 8';
+    }
+    function updateHUD() {
+      const p = PHASES[state.phase - 1];
+      document.getElementById('hud-onions').textContent = state.onionsRun;
+      document.getElementById('hud-score').textContent = Math.floor(state.score);
+      document.getElementById('hud-phase').textContent = `Fase ${p.id} / 15`;
+      document.getElementById('hud-phase-name').textContent = p.name;
+      document.getElementById('hud-progress').style.width = `${Math.min(100, (state.phaseDist / p.goalDist) * 100)}%`;
+      document.getElementById('hud-dist').textContent = `${Math.floor(state.phaseDist)}m / ${p.goalDist}m`;
+      const bm = document.getElementById('badge-magnet');
+      bm.classList.toggle('hidden', state.magnetTimer <= 0);
+      if (state.magnetTimer > 0) document.getElementById('timer-magnet').textContent = `${Math.ceil(state.magnetTimer)}s`;
+      document.getElementById('badge-potion').classList.toggle('hidden', state.potionTimer <= 0);
+      document.getElementById('badge-boots').classList.toggle('hidden', state.bootsTimer <= 0);
+      document.getElementById('hud-chaser').textContent = state.chaserDist > 66 ? 'Longe' : state.chaserDist > 33 ? 'Perto!' : 'PERIGO!';
+      elDanger.classList.toggle('hidden', state.mode !== 'playing' || state.chaserDist > 30);
+    }
+    function triggerGameOver() {
+      state.mode = 'gameover';
+      saveData.totalOnions += state.onionsRun;
+      if (state.phase > saveData.bestStage) saveData.bestStage = state.phase;
+      persistSave();
+      elHud.classList.add('hidden'); elTouch.classList.add('hidden'); elDanger.classList.add('hidden');
+      document.getElementById('go-phase').textContent = `${state.phase} / 15`;
+      document.getElementById('go-onions').textContent = state.onionsRun;
+      elGO.classList.remove('hidden'); elGO.classList.add('flex');
+    }
+    function startGame() {
+      AudioSys.init();
+      obstacles.length = onions.length = powerups.length = bolts.length = particles.length = cameoNpcs.length = 0;
+      Object.assign(state, {
+        mode: 'playing', phase: 1, phaseDist: 0, onionsRun: 0, score: 0, lane: 1, visualLane: 1,
+        jumpY: 0, velY: 0, isJumping: false, slideTimer: 0, magnetTimer: 0, potionTimer: 0,
+        bootsTimer: 0, chaserDist: 100, mudTimer: 0, spawnTimer: 0.9, fairyTimer: 2.4,
+        fairyWarnLane: -1, npcSpawnedPhase: 0
+      });
+      elMenu.classList.add('hidden'); elPause.classList.add('hidden'); elGO.classList.add('hidden'); elVic.classList.add('hidden');
+      elHud.classList.remove('hidden'); elTouch.classList.remove('hidden');
+      showBanner(PHASES[0]); updateHUD();
+    }
+    function goToMenu() {
+      state.mode = 'menu';
+      elHud.classList.add('hidden'); elTouch.classList.add('hidden'); elPause.classList.add('hidden');
+      elGO.classList.add('hidden'); elVic.classList.add('hidden'); elDanger.classList.add('hidden');
+      elMenu.classList.remove('hidden'); refreshMenu();
+    }
+    function moveLeft() { if (state.mode === 'playing' && state.lane > 0) state.lane--; }
+    function moveRight() { if (state.mode === 'playing' && state.lane < 2) state.lane++; }
+    function doJump() { if (state.mode === 'playing' && !state.isJumping) { state.isJumping = true; state.slideTimer = 0; state.velY = 620; AudioSys.jump(); } }
+    function doSlide() { if (state.mode === 'playing') { state.slideTimer = 0.65; if (state.isJumping && state.velY > -200) state.velY = -520; AudioSys.slide(); } }
+
+    document.querySelectorAll('.char-slot').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.char;
+        if (!isCharUnlocked(id)) { showToast(id === 'fiona' ? '🔒 Fiona libera na Fase 5!' : '🔒 Burro libera na Fase 8!'); return; }
+        state.selectedChar = id; saveData.selectedChar = id; persistSave(); refreshMenu();
+      });
+    });
+    document.getElementById('btn-play').addEventListener('click', startGame);
+    document.getElementById('btn-retry').addEventListener('click', startGame);
+    document.getElementById('btn-vic-replay').addEventListener('click', startGame);
+
+    function fallbackCopyText(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('📋 Link/Placar copiado!');
+      } catch (e) {
+        showToast('📋 Link/Placar copiado!');
+      }
+    }
+
+    function shareGame() {
+      const bestPhase = Math.max(saveData.bestStage, state.phase || 1);
+      const currentScore = Math.floor(state.score || 0);
+      const onions = state.mode === 'menu' ? saveData.totalOnions : state.onionsRun;
+      const shareText = `🔥 Joguei Run Shrek! Cheguei até a Fase ${bestPhase}/15 com ${currentScore} pontos e ${onions} cebolas! 🧅 Vem fugir das tochas também!`;
+      const shareData = { title: 'Run Shrek', text: shareText };
+      if (navigator.share) {
+        navigator.share(shareData).catch(() => fallbackCopyText(shareText));
+      } else {
+        fallbackCopyText(shareText);
+      }
+    }
+
+    document.getElementById('btn-share-menu').addEventListener('click', shareGame);
+    document.getElementById('btn-share-go').addEventListener('click', shareGame);
+    document.getElementById('btn-share-vic').addEventListener('click', shareGame);
+
+    document.getElementById('btn-pause-menu').addEventListener('click', goToMenu);
+    document.getElementById('btn-go-menu').addEventListener('click', goToMenu);
+    document.getElementById('btn-vic-menu').addEventListener('click', goToMenu);
+    document.getElementById('btn-pause').addEventListener('click', () => { if (state.mode === 'playing') { state.mode = 'paused'; elPause.classList.remove('hidden'); elPause.classList.add('flex'); } });
+    document.getElementById('btn-resume').addEventListener('click', () => { if (state.mode === 'paused') { state.mode = 'playing'; elPause.classList.add('hidden'); elPause.classList.remove('flex'); } });
+    document.getElementById('btn-mute').addEventListener('click', e => { AudioSys.muted = !AudioSys.muted; e.currentTarget.textContent = AudioSys.muted ? '🔇' : '🔊'; });
+    document.getElementById('ctrl-left').addEventListener('click', moveLeft);
+    document.getElementById('ctrl-right').addEventListener('click', moveRight);
+    document.getElementById('ctrl-up').addEventListener('click', doJump);
+    document.getElementById('ctrl-down').addEventListener('click', doSlide);
+
+    window.addEventListener('keydown', e => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveLeft();
+      else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveRight();
+      else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') doJump();
+      else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') doSlide();
+    });
+    let tsX = 0, tsY = 0;
+    window.addEventListener('touchstart', e => { if (e.touches.length === 1) { tsX = e.touches[0].clientX; tsY = e.touches[0].clientY; } }, { passive: true });
+    window.addEventListener('touchend', e => {
+      if (state.mode !== 'playing' || e.changedTouches.length !== 1) return;
+      const dx = e.changedTouches[0].clientX - tsX, dy = e.changedTouches[0].clientY - tsY;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return;
+      if (Math.abs(dx) > Math.abs(dy)) dx > 0 ? moveRight() : moveLeft();
+      else dy < 0 ? doJump() : doSlide();
+    }, { passive: true });
+
+    let lastTime = performance.now();
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      state.runTime += dt;
+      const p = PHASES[state.phase - 1];
+
+      if (state.mode === 'playing') {
+        const turbo = (state.potionTimer > 0 ? 1.15 : 1) * (state.bootsTimer > 0 ? 1.12 : 1);
+        const slow = state.mudTimer > 0 ? 0.62 : 1;
+        const speedZ = p.speed * slow * turbo;
+        state.scrollOffset = (state.scrollOffset + speedZ * dt * 0.95) % 1;
+        const distStep = speedZ * dt * 95;
+        state.phaseDist += distStep;
+        state.score += distStep * 0.6;
+
+        state.mudTimer = Math.max(0, state.mudTimer - dt);
+        state.magnetTimer = Math.max(0, state.magnetTimer - dt);
+        state.potionTimer = Math.max(0, state.potionTimer - dt);
+        state.bootsTimer = Math.max(0, state.bootsTimer - dt);
+        state.slideTimer = Math.max(0, state.slideTimer - dt);
+        if (state.chaserDist < 100 && state.mudTimer <= 0) state.chaserDist = Math.min(100, state.chaserDist + dt * 2.6);
+
+        state.visualLane += (state.lane - state.visualLane) * Math.min(1, dt * 14);
+        if (state.isJumping) {
+          state.jumpY += state.velY * dt; state.velY -= 1650 * dt;
+          if (state.jumpY <= 0) { state.jumpY = 0; state.velY = 0; state.isJumping = false; }
+        }
+
+        state.spawnTimer -= dt;
+        if (state.spawnTimer <= 0) { spawnWave(); state.spawnTimer = p.spawnMin + Math.random() * (p.spawnMax - p.spawnMin); }
+        props.forEach(t => { t.z += speedZ * dt * 0.92; if (t.z > 1.15) t.z -= 1.15; });
+
+        if (p.npc && state.npcSpawnedPhase !== p.id && state.phaseDist > p.goalDist * 0.35) {
+          state.npcSpawnedPhase = p.id;
+          cameoNpcs.push({ id: p.npc, z: 0.08, side: Math.random() < 0.5 ? -1 : 1 });
+          const msgs = { gingy: '🍪 Biscoito: "Não meus botões!"', puss: '🐱 Gato de Botas: "Corra, ogro!"', donkey: '🫏 Burro: "Tô chegando!"', fiona: '👸 Fiona: "Cuidado com as tochas!"' };
+          showToast(msgs[p.npc] || '');
+        }
+        for (let i = cameoNpcs.length - 1; i >= 0; i--) { cameoNpcs[i].z += speedZ * dt * 0.85; if (cameoNpcs[i].z > 1.2) cameoNpcs.splice(i, 1); }
+
+        if (p.hasFairy) {
+          state.fairyX = 0.5 + Math.sin(state.runTime * 1.4) * 0.28;
+          if (state.fairyWarnTimer > 0) {
+            state.fairyWarnTimer -= dt;
+            if (state.fairyWarnTimer <= 0 && state.fairyWarnLane >= 0) { bolts.push({ lane: state.fairyWarnLane, z: 0.08, hit: false }); AudioSys.magic(); state.fairyWarnLane = -1; }
+          } else {
+            state.fairyTimer -= dt;
+            if (state.fairyTimer <= 0) { state.fairyWarnLane = Math.floor(Math.random() * 3); state.fairyWarnTimer = 0.52; state.fairyTimer = Math.max(1.15, 2.2 - (state.phase - 12) * 0.35); }
+          }
+        }
+
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const o = obstacles[i]; o.z += speedZ * dt;
+          if (!o.hit && o.z > 0.82 && o.z < 0.96 && Math.abs(state.visualLane - o.lane) < 0.42) {
+            if (o.type === 'mud' && state.jumpY < 18 && state.potionTimer <= 0) {
+              o.hit = true; state.mudTimer = 2.6; state.chaserDist = Math.max(0, state.chaserDist - 30); state.shake = 7; AudioSys.hit(); showToast('💩 Lama! Os aldeões chegaram mais perto!');
+            } else if (!((o.type === 'jump' && state.jumpY > 36) || (o.type === 'slide' && state.slideTimer > 0) || o.type === 'mud')) {
+              o.hit = true;
+              if (state.potionTimer > 0) { state.shake = 5; AudioSys.hit(); showToast('🧪 Poção absorveu o impacto!'); }
+              else { state.chaserDist -= 40; state.shake = 11; AudioSys.hit(); if (state.chaserDist <= 0) triggerGameOver(); }
+            }
+          }
+          if (o.z > 1.2) obstacles.splice(i, 1);
+        }
+
+        for (let i = bolts.length - 1; i >= 0; i--) {
+          const b = bolts[i]; b.z += speedZ * dt * 1.28;
+          if (!b.hit && b.z > 0.80 && b.z < 0.96 && Math.abs(state.visualLane - b.lane) < 0.44 && state.jumpY < 55) {
+            b.hit = true;
+            if (state.potionTimer > 0) showToast('🧪 Poção bloqueou o feitiço!');
+            else { state.chaserDist -= 36; state.shake = 10; AudioSys.hit(); showToast('✨ Feitiço da Fada!'); if (state.chaserDist <= 0) triggerGameOver(); }
+          }
+          if (b.z > 1.2) bolts.splice(i, 1);
+        }
+
+        for (let i = onions.length - 1; i >= 0; i--) {
+          const c = onions[i]; c.z += speedZ * dt;
+          if (state.magnetTimer > 0 && c.z > 0.56 && c.z < 0.96) c.visualLane += (state.visualLane - c.visualLane) * Math.min(1, dt * 11);
+          else c.visualLane = c.lane;
+          if (!c.collected && c.z > 0.80 && c.z < 0.96 && Math.abs(state.visualLane - c.visualLane) < 0.45) {
+            c.collected = true; const val = c.isGold ? 5 : 1;
+            state.onionsRun += val; state.score += val * 15; AudioSys.onion(c.isGold);
+            if (c.isGold) showToast('🌟 Cebola Dourada! +5');
+            onions.splice(i, 1); continue;
+          }
+          if (c.z > 1.15) onions.splice(i, 1);
+        }
+
+        for (let i = powerups.length - 1; i >= 0; i--) {
+          const pw = powerups[i]; pw.z += speedZ * dt;
+          if (!pw.collected && pw.z > 0.80 && pw.z < 0.96 && Math.abs(state.visualLane - pw.lane) < 0.45) {
+            pw.collected = true;
+            if (pw.type === 'magnet') { state.magnetTimer = 8.0; showToast('🧲 Ímã de Cebolas ativado!'); }
+            else if (pw.type === 'potion') { state.potionTimer = 7.0; showToast('🧪 Poção Felizes Para Sempre!'); }
+            else if (pw.type === 'boots') { state.bootsTimer = 7.0; showToast('🥾 Botas Turbo ativadas!'); }
+            else { state.onionsRun += 10; state.score += 150; showToast('🧇 Waffle do Burro! +10 cebolas!'); }
+            AudioSys.powerup(); powerups.splice(i, 1); continue;
+          }
+          if (pw.z > 1.15) powerups.splice(i, 1);
+        }
+
+        if (!state.isJumping && Math.random() < (state.mudTimer > 0 ? 0.55 : 0.35)) {
+          const pp = project(state.visualLane, 0.88);
+          particles.push({ x: pp.x + (Math.random() - 0.5) * 26, y: pp.y - 4, vx: (Math.random() - 0.5) * 48, vy: -24 - Math.random() * 38, r: 4 + Math.random() * 4.5, color: state.mudTimer > 0 ? 'rgba(92,60,30,0.85)' : 'rgba(220,198,155,0.78)', life: 0.38 });
+        }
+        for (let i = particles.length - 1; i >= 0; i--) { const pt = particles[i]; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt; if (pt.life <= 0) particles.splice(i, 1); }
+
+        if (state.phaseDist >= p.goalDist) {
+          if (state.phase >= 15) {
+            state.mode = 'victory'; saveData.bestStage = 15; saveData.totalOnions += state.onionsRun; persistSave(); AudioSys.stageClear();
+            elHud.classList.add('hidden'); elTouch.classList.add('hidden'); elDanger.classList.add('hidden');
+            document.getElementById('vic-onions').textContent = `🧅 ${state.onionsRun}`;
+            elVic.classList.remove('hidden'); elVic.classList.add('flex');
+          } else {
+            state.phase++; state.phaseDist = 0; state.chaserDist = Math.min(100, state.chaserDist + 25);
+            if (state.phase > saveData.bestStage) {
+              saveData.bestStage = state.phase; persistSave();
+              if (state.phase === 5) showToast('🎉 FIONA desbloqueada no menu!');
+              if (state.phase === 8) showToast('🎉 BURRO desbloqueado no menu!');
+            }
+            if (state.phase === 13) showToast('✨ A Fada Madrinha apareceu!');
+            AudioSys.stageClear(); showBanner(PHASES[state.phase - 1]);
+          }
+        }
+        updateHUD();
+      }
+
+      ctx.save();
+      const camBob = (state.mode === 'playing' && !state.isJumping) ? Math.sin(state.runTime * 14) * 3.2 : 0;
+      const camTilt = state.mode === 'playing' ? (state.lane - state.visualLane) * 0.018 : 0;
+      ctx.translate(W * 0.5, H * 0.5 + camBob); ctx.rotate(camTilt); ctx.translate(-W * 0.5, -H * 0.5);
+      if (state.shake > 0) { ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake); state.shake = Math.max(0, state.shake - dt * 28); }
+
+      drawBackground(p);
+      if (state.mode === 'playing' && state.fairyWarnTimer > 0 && state.fairyWarnLane >= 0) {
+        const wTop = project(state.fairyWarnLane, 0.04), wBot = project(state.fairyWarnLane, 1.0);
+        ctx.fillStyle = `rgba(255, 64, 160, ${0.22 + Math.sin(state.runTime * 25) * 0.12})`;
+        ctx.beginPath(); ctx.moveTo(wTop.x - 10, wTop.y); ctx.lineTo(wTop.x + 10, wTop.y); ctx.lineTo(wBot.x + 48, wBot.y); ctx.lineTo(wBot.x - 48, wBot.y); ctx.closePath(); ctx.fill();
+      }
+      props.slice().sort((a, b) => a.z - b.z).forEach(t => drawSceneryProp(t, p));
+      cameoNpcs.forEach(n => { const ep = project(n.side < 0 ? -0.68 : 2.68, n.z); drawCharacterFront(ctx, n.id, ep.x, ep.y, ep.scale * 1.08, state.runTime, { waving: true }); });
+      if (p.hasFairy) drawFairyGodmother();
+
+      obstacles.slice().sort((a, b) => a.z - b.z).forEach(drawObstacle);
+      onions.forEach(c => { if (c.z < 0.02) return; const cp = project(c.visualLane, c.z); drawOnion(cp.x, cp.y - 26 * cp.scale + Math.sin(state.runTime * 6 + c.lane) * 4, cp.scale * 0.95, c.isGold); });
+      powerups.forEach(pw => { if (pw.z < 0.02) return; const pp = project(pw.lane, pw.z); drawPowerup(pp.x, pp.y - 30 * pp.scale, pp.scale * 0.92, pw.type); });
+      bolts.forEach(b => { const bp = project(b.lane, b.z); ctx.save(); ctx.translate(bp.x, bp.y - 26 * bp.scale); ctx.scale(bp.scale, bp.scale); ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); strokeFill(ctx, '#ff40a0', '#ffe082', 5); ctx.restore(); });
+
+      particles.forEach(pt => { ctx.fillStyle = pt.color; ctx.globalAlpha = Math.max(0, pt.life * 2.2); ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill(); });
+      ctx.globalAlpha = 1;
+
+      const playerProj = project(state.visualLane, 0.88);
+      // SEMPRE DE COSTAS NO GAMEPLAY!
+      drawPlayerBackView(ctx, state.selectedChar, playerProj.x, playerProj.y - state.jumpY, 1.08, state.runTime, {
+        isJumping: state.isJumping, isSliding: state.slideTimer > 0, tilt: (state.lane - state.visualLane) * 0.25
+      });
+
+      if (state.potionTimer > 0) {
+        ctx.strokeStyle = 'rgba(224, 64, 251, 0.85)'; ctx.fillStyle = 'rgba(224, 64, 251, 0.16)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(playerProj.x, playerProj.y - state.jumpY - 52, 54, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      if (state.mode === 'playing') drawVillagers();
+      ctx.restore();
+    }
+
+    window.onload = function () {
+      renderMenuPreviews();
+      refreshMenu();
+      requestAnimationFrame(loop);
+    };
+  </script>
+</body>
+</html>
